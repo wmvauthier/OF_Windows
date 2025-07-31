@@ -15,6 +15,7 @@ module.exports.execShellCommandCheckFolders = (cmd) => {
   const { exec } = require("child_process");
   return new Promise((resolve, reject) => {
     exec(cmd, (error, stdout, stderr) => {
+      console.log(cmd);
       if (error) {
         if (cmd.split('&&').length > 0) {
           let res = cmd.split('&&')[0].split(" ")[1];

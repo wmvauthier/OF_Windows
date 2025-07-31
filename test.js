@@ -12,6 +12,9 @@
 //Verificar caso tenha arquivos estranhos não deixar rodar nada
 
 //Analistas tem que usar o 4.4.1
+//Analistas tem que usar o 5.19.11
+//Analistas tem que usar o 5.32.4
+//Analistas tem que usar o 5.32.5
 //Documentação tem que usar o 2.1.1 -> Lembrar de enviar via anexo no GENTI
 
 //Pra configurações de VDI tem que usar o 5.23.1
