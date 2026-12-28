@@ -3,7 +3,7 @@ const { verifyGitHubSession } = require('./modules/githubAuth');
 const { analyzeRepositories } = require('./modules/analysis');
 const { loadSettings, loadUser, saveUserState } = require('./modules/settings');
 const { writeReports } = require('./modules/reports');
-const { cleanText, printSummary, runCli } = require('./modules/terminalReport');
+const { printActivity, printGeneratedFiles, printSummary, printWarning, runCli } = require('./modules/terminalReport');
 const { updateRepositories } = require('./updateRepositories');
 
 async function main(args) {
@@ -31,16 +31,15 @@ async function main(args) {
   let failed = 0;
   if (!offline) {
     ({ updates, failed } = await updateRepositories(repositories, settings.concurrency));
-    if (failed) console.warn('O histórico disponível localmente será usado nos repositórios com falha de atualização.');
+    if (failed) printWarning('O histórico disponível localmente será usado nos repositórios com falha de atualização.');
   }
 
-  console.log(`\nAnalisando o histórico Git para a OF ${user.numeroOF}…`);
+  printActivity(`Analisando o histórico Git para a OF ${user.numeroOF}…`);
   const summary = await analyzeRepositories(repositories, settings, user);
   const files = await writeReports(summary, user, settings, updates);
   printSummary(`OF ${user.numeroOF}`, summary, user, settings);
-  console.log('\nArquivos gerados');
-  for (const file of files) console.log(`  ${cleanText(file)}`);
-  if (!summary.fileCount) console.log('O TXT da OF está vazio porque nenhum arquivo recebeu um item do guia.');
+  printGeneratedFiles(files);
+  if (!summary.fileCount) printActivity('O TXT da OF está vazio porque nenhum arquivo recebeu um item do guia.');
   return failed ? 1 : 0;
 }
 

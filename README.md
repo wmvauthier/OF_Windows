@@ -57,6 +57,12 @@ O `generate` e o `estimate` verificam a sessão em `github.com` com `gh auth sta
 
 O atualizador mostra o progresso no terminal e lista a branch e o resultado de cada repositório. A branch avança por fast-forward quando a árvore de trabalho está limpa e há um upstream compatível. Se uma atualização falhar, o gerador registra o ocorrido, usa as referências locais disponíveis e retorna código `1`.
 
+## Visual do terminal
+
+O painel de atualização mostra progresso, ícones por situação e totais por resultado. A geração e a estimativa destacam a pontuação por item, os arquivos e o avanço em relação à meta configurada. Em janelas estreitas, o painel usa uma lista compacta.
+
+Para obter texto simples, redirecione a saída ou defina `NO_COLOR=1` no ambiente.
+
 ## Arquivos gerados
 
 Para o exemplo, com `directoryOF` igual a `./saida`, a pasta será `saida/MAIO-2026/of-12345/`. O mês de referência vem de `otherDate`. Gerações adicionais usam pastas numeradas, como `of-12345-2`, para preservar as entregas anteriores.
