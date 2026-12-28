@@ -12,6 +12,7 @@ const palette = {
   warning: '93',
   error: '91',
   info: '94',
+  points: '95',
 };
 
 function richOutput(output = process.stdout) {
@@ -31,9 +32,22 @@ function heading(icon, title) {
   console.log(`\n${header}`);
 }
 
+function segmentedMeter(segments, width, maximum) {
+  let total = 0;
+  let filled = 0;
+  let bar = '';
+  for (const { value, color } of segments) {
+    total += value;
+    const ratio = Math.min(1, Math.max(0, total / (maximum || 1)));
+    const next = Math.round(ratio * width);
+    bar += tint('━'.repeat(next - filled), color);
+    filled = next;
+  }
+  return bar + tint('─'.repeat(width - filled), palette.quiet);
+}
+
 function meter(ratio, width, color = palette.accent) {
-  const filled = Math.round(Math.min(1, Math.max(0, ratio)) * width);
-  return tint('━'.repeat(filled), color) + tint('─'.repeat(width - filled), palette.quiet);
+  return segmentedMeter([{ value: ratio, color }], width, 1);
 }
 
 function cleanText(value) {
@@ -50,7 +64,7 @@ function itemName(item) {
 
 const repositoryStatuses = {
   updated: { label: 'Atualizado', icon: '⬇', color: palette.success },
-  current: { label: 'Em dia', icon: '✓', color: palette.success },
+  current: { label: 'Em dia', icon: '✓', color: palette.info },
   ahead: { label: 'Commits locais', icon: '↑', color: palette.info },
   dirty: { label: 'Alterações locais', icon: '✎', color: palette.warning },
   diverged: { label: 'Branches divergentes', icon: '↔', color: palette.warning },
@@ -166,15 +180,25 @@ function printUpdates(updates, elapsed) {
   const current = updates.filter(update => update.status === 'current').length;
   const failed = updates.filter(update => update.status === 'failed').length;
   const observations = updates.length - advanced - current - failed;
-  const metrics = [
-    marked('⬇', 'Atualizados ' + tint(advanced, palette.success), palette.success),
-    marked('✓', 'Em dia ' + tint(current, palette.success), palette.success),
-    marked('◇', 'Observações ' + tint(observations, palette.warning), palette.warning),
-    marked('✕', 'Falhas ' + tint(failed, failed ? palette.error : palette.quiet), failed ? palette.error : palette.quiet),
+  const outcomes = [
+    { icon: '⬇', label: 'Atualizados', value: advanced, color: palette.success },
+    { icon: '✓', label: 'Em dia', value: current, color: palette.info },
+    { icon: '◇', label: 'Observações', value: observations, color: palette.warning },
+    { icon: '✕', label: 'Falhas', value: failed, color: palette.error },
   ];
+  const metrics = outcomes.map(({ icon, label, value, color }) => {
+    const tone = value ? color : palette.quiet;
+    return marked(icon, `${label} ${tint(value, tone)}`, tone);
+  });
   const duration = marked('◷', `${decimal.format(elapsed / 1000)} s`, palette.accent);
-  const compact = richOutput() && (process.stdout.columns || 80) < 72;
-  if (compact) {
+  const width = process.stdout.columns || 80;
+  if (richOutput() && updates.length) {
+    heading('◫', 'Resultado da atualização');
+    const bar = segmentedMeter(outcomes, Math.max(4, Math.min(52, width - 4)), updates.length);
+    console.log(`  ${bar}`);
+  }
+
+  if (richOutput() && width < 72) {
     console.log(`\n  ${metrics.slice(0, 2).join(' · ')}`);
     console.log(`  ${metrics.slice(2).join(' · ')} · ${duration}`);
   } else {
@@ -185,25 +209,98 @@ function printUpdates(updates, elapsed) {
 
 function printScoreRows(groups) {
   if (!groups.length) return;
-  const width = richOutput() ? process.stdout.columns || 80 : Infinity;
-  console.log('');
-  if (width < 62) {
-    for (const { item, count } of groups) {
-      const code = tint(item.code, palette.accent);
-      const points = tint(decimal.format(item.value * count) + ' pts', palette.title);
-      console.log(`  ${code}  ${points}  ${tint('×' + count, palette.quiet)}`);
-      console.log(`    ${itemName(item)}`);
+  const rows = groups.map(({ item, count }) => ({
+    code: item.code,
+    activity: itemName(item),
+    count,
+    score: item.value * count,
+  }));
+  if (!richOutput()) {
+    console.log('\nItem do guia     Qtd.       Pontos   Atividade');
+    for (const row of rows) {
+      const score = decimal.format(row.score).padStart(12);
+      console.log(`${row.code.padEnd(13)} ${String(row.count).padStart(7)} ${score}   ${row.activity}`);
     }
     return;
   }
 
-  console.log(tint('Item do guia     Qtd.       Pontos   Atividade', palette.title));
-  if (richOutput()) console.log(tint('─'.repeat(Math.min(74, width - 2)), palette.quiet));
-  for (const { item, count } of groups) {
-    const code = tint(item.code.padEnd(13), palette.accent);
-    const quantity = tint(String(count).padStart(7), palette.quiet);
-    const points = tint(decimal.format(item.value * count).padStart(12), palette.title);
-    console.log(`${code} ${quantity} ${points}   ${itemName(item)}`);
+  heading('▥', 'Pontuação por item do guia');
+  const width = process.stdout.columns || 80;
+  const maximum = Math.max(...rows.map(row => row.score), 1);
+  const scoreWidth = Math.max(7, ...rows.map(row => decimal.format(row.score).length));
+  const quantityWidth = Math.max(5, ...rows.map(row => String(row.count).length));
+  const activityWidth = Math.max(9, ...rows.map(row => row.activity.length));
+  const barSpace = width - 21 - scoreWidth - quantityWidth - activityWidth;
+  const compact = barSpace < 'Distribuição'.length;
+  const barWidth = compact ? Math.max(4, Math.min(20, width - 34)) : Math.min(24, barSpace);
+
+  if (!compact) {
+    const columns = [
+      fitColumn('Item', 9), 'Qtd.'.padStart(quantityWidth), 'Pontos'.padStart(scoreWidth),
+      fitColumn('Distribuição', barWidth), 'Atividade',
+    ];
+    console.log(`  ${tint(columns.join('  '), palette.quiet)}`);
+  }
+
+  for (const row of rows) {
+    const score = decimal.format(row.score);
+    const bar = meter(row.score / maximum, barWidth, palette.points);
+    if (compact) {
+      console.log(`  ${tint(fitColumn(row.code, 9), palette.accent)} ${bar}  ${tint(`${score} pts`, palette.points)}`);
+      console.log(`    ${row.activity}  ${tint('×' + row.count, palette.quiet)}`);
+    } else {
+      const columns = [
+        tint(fitColumn(row.code, 9), palette.accent),
+        tint(String(row.count).padStart(quantityWidth), palette.quiet),
+        tint(score.padStart(scoreWidth), palette.points),
+        bar,
+        row.activity,
+      ];
+      console.log(`  ${columns.join('  ')}`);
+    }
+  }
+}
+
+function printFilesByRepository(projects) {
+  const repositories = projects.map(({ repository, changes }) => {
+    const scored = changes.filter(change => change.item).length;
+    return { name: cleanText(repository.name), total: changes.length, scored };
+  }).filter(row => row.total).sort((left, right) => right.total - left.total);
+  if (!repositories.length) return;
+
+  const rows = repositories.slice(0, 5);
+  if (repositories.length > rows.length) {
+    const others = { name: 'Demais repositórios', total: 0, scored: 0 };
+    for (const row of repositories.slice(rows.length)) {
+      others.total += row.total;
+      others.scored += row.scored;
+    }
+    rows.push(others);
+  }
+
+  heading('▣', 'Arquivos por repositório');
+  console.log(`  ${marked('✓', 'Pontuados', palette.success)}  ·  ${marked('◇', 'Sem item do guia', palette.warning)}`);
+  const width = process.stdout.columns || 80;
+  const compact = width < 56;
+  const digits = String(Math.max(...rows.map(row => row.total))).length;
+  const labelWidth = Math.min(24, Math.max(12, ...rows.map(row => Array.from(row.name).length)));
+  const barWidth = Math.max(4, Math.min(30, width - 2 * digits - (compact ? 14 : labelWidth + 14)));
+  const maximum = Math.max(...rows.map(row => row.total));
+
+  for (const row of rows) {
+    const unclassified = row.total - row.scored;
+    const bar = segmentedMeter([
+      { value: row.scored, color: palette.success },
+      { value: unclassified, color: palette.warning },
+    ], barWidth, maximum);
+    const scored = marked('✓', tint(String(row.scored).padStart(digits), palette.success), palette.success);
+    const others = marked('◇', tint(String(unclassified).padStart(digits), palette.warning), palette.warning);
+    if (compact) {
+      console.log(`  ${row.name}`);
+      console.log(`    ${bar}  ${scored}  ${others}`);
+    } else {
+      console.log(`  ${fitColumn(row.name, labelWidth)}  ${bar}  ${scored}  ${others}`);
+    }
   }
 }
 
@@ -218,17 +315,29 @@ function printSummary(title, summary, user, settings) {
     heading('▦', title);
     console.log(`  ${marked('◷', period, palette.accent)}`);
     if (author) console.log(`  ${marked('◎', author, palette.accent)}`);
-    const metrics = [marked('▣', repositories, palette.accent), marked('✓', files, palette.success)];
+    const gap = (process.stdout.columns || 80) < 64 ? '\n  ' : '  ·  ';
+    const commitCount = summary.projects.reduce((total, project) => total + project.commits, 0);
+    const scope = [marked('▣', repositories, palette.accent), marked('⇆', commits(commitCount) + ' no período', palette.info)];
+    console.log(`  ${scope.join(gap)}`);
+
+    const metrics = [marked('✓', files, palette.success)];
     if (unclassified) metrics.push(marked('◇', unclassified, palette.warning));
-    const gap = (process.stdout.columns || 80) < 72 ? '\n  ' : '  ·  ';
     console.log(`  ${metrics.join(gap)}`);
+
+    const totalFiles = summary.fileCount + summary.others;
+    if (totalFiles) {
+      const coverage = decimal.format(summary.fileCount * 100 / totalFiles);
+      console.log(`  ${marked('◎', coverage + '% dos arquivos com item do guia', palette.accent)}`);
+    }
   } else {
     console.log(`\n${title}  ·  ${period}`);
     console.log(author);
     console.log([repositories, files, unclassified].filter(Boolean).join('  ·  '));
   }
 
+  if (richOutput()) printFilesByRepository(summary.projects);
   printScoreRows(summary.groups);
+
   const points = tint(`${decimal.format(summary.points)} pts`, palette.success);
   const goal = settings.metaPoints > 0 ? `  ·  Meta de ${decimal.format(settings.metaPoints)} pts` : '';
   const total = marked('◆', `Total  ${points}${goal}`, palette.success);
@@ -238,6 +347,14 @@ function printSummary(title, summary, user, settings) {
     const width = Math.max(4, Math.min(24, (process.stdout.columns || 80) - 25));
     const percent = `${decimal.format(ratio * 100)}% da meta`;
     console.log(`  ${meter(ratio, width, palette.success)}  ${tint(percent, palette.quiet)}`);
+
+    const difference = summary.points - settings.metaPoints;
+    if (difference < 0) {
+      console.log(`  ${marked('⚑', `Faltam ${decimal.format(-difference)} pts para a meta`, palette.warning)}`);
+    } else {
+      const surplus = difference ? `  ·  +${decimal.format(difference)} pts acima` : '';
+      console.log(`  ${marked('★', `Meta atingida${surplus}`, palette.success)}`);
+    }
   }
 }
 
@@ -279,6 +396,7 @@ function printWarning(message) {
 function printGeneratedFiles(files) {
   heading('▣', 'Arquivos gerados');
   for (const file of files) console.log(`  ${marked('›', cleanText(file), palette.success)}`);
+  console.log('');
 }
 
 function runCli(main) {

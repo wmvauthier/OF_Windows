@@ -17,7 +17,8 @@ function renderDelivery(summary, user) {
       const justification = Object.hasOwn(user.justificativasPorArquivo, file.path)
         ? user.justificativasPorArquivo[file.path]
         : user.justificativa;
-      lines.push(`${encodePath(file.path)}#${cleanText(justification)}`);
+      const filename = encodePath(file.path).replaceAll(';', '%3B');
+      lines.push(`${filename}#${file.commit.hash};${cleanText(justification)}`);
     }
   }
   return lines.length ? lines.join('\n') + '\n' : '';

@@ -160,31 +160,35 @@ test('generate reutiliza a sessão, atualiza o checkout e gera os textos da OF',
   const f = fixture(t);
   f.configure();
   const { source, repository, java } = f.prepareRemote();
+  f.git(repository, ['config', 'core.abbrev', '10']);
 
   f.commit(source, startDate, 'Primeiro segundo do período', {
     [java]: 'class Servico { int valor; }',
     'web/Visão geral.html': '<p>Olá</p>',
     'src/of.spec.ts': '42;',
-    'ops/rever & arquivar.sh': 'echo Arquivar\n',
+    'ops/rever & arquivar; rotina.sh': 'echo Arquivar\n',
     'config/regra.yml': 'ativo: true\n',
     'data/arquivo.bin': 'Exemplo',
     '.env.local': 'EXEMPLO=1',
   });
+  const startCommit = f.git(source, ['rev-parse', 'HEAD']);
   f.commit(source, midDate, 'Outro autor', { 'outro.js': '0;' }, 'DevXOf42@example.org');
 
   f.git(source, ['mv', 'src/Antigo.java', 'src/Novo.java']);
   f.commit(source, midDate, 'Renomeia classe', {});
+  const renameCommit = f.git(source, ['rev-parse', 'HEAD']);
   f.commit(source, endDate, 'Último segundo do período', {
     [java]: 'class Servico { int valor = 42; }',
     'src/processar.py': 'print(42)\n',
   });
+  const finalCommit = f.git(source, ['rev-parse', 'HEAD']);
   f.commit(source, '2026-06-01T00:00:00-03:00', 'Dia seguinte', { 'depois.ts': '42;' });
   f.git(source, ['push']);
 
   const user = {
     ...readJson(f.userFile),
     justificativa: 'Revisão "sprint", ação',
-    justificativasPorArquivo: { ['Projeto Ágil/' + java]: 'Ajuste do serviço\nIntegração #42' },
+    justificativasPorArquivo: { ['Projeto Ágil/' + java]: 'Ajuste do serviço\nIntegração #42; etapa 1' },
     operations: ['Criar operação, etapa 1'],
     repositories: ['Criar "repositório"'],
     tasks: ['Rito de revisão'],
@@ -206,17 +210,22 @@ test('generate reutiliza a sessão, atualiza o checkout e gera os textos da OF',
   assert.ok(commands[0].includes('credential.https://github.com.helper=!gh auth git-credential'));
   assert.equal(f.git(repository, ['rev-parse', 'HEAD']), f.git(source, ['rev-parse', 'HEAD']));
   assert.match(stdout, /161 pts/);
+  assert.match(stdout, /relatorio-git\.txt\r?\n\r?\n$/);
 
   const destination = path.join(f.output, 'MAIO-2026', 'of-2468');
   const delivery = fs.readFileSync(path.join(destination, 'of-2468.txt'), 'utf8');
+  const firstHash = f.git(repository, ['rev-parse', '--short', startCommit]);
+  const renameHash = f.git(repository, ['rev-parse', '--short', renameCommit]);
+  const finalHash = f.git(repository, ['rev-parse', '--short', finalCommit]);
+  assert.match(finalHash, /^[a-f0-9]{10}$/);
   assert.equal(delivery, [
-    '5.10.10', 'Projeto Ágil/src/Meu Serviço%231.java#Ajuste do serviço Integração #42',
-    '5.10.20', 'Projeto Ágil/src/Novo.java#Revisão "sprint", ação',
-    '5.10.18', 'Projeto Ágil/src/of.spec.ts#Revisão "sprint", ação',
-    '5.10.1', 'Projeto Ágil/web/Visão geral.html#Revisão "sprint", ação',
-    '5.10.7', 'Projeto Ágil/config/regra.yml#Revisão "sprint", ação',
-    '5.15.1', 'Projeto Ágil/ops/rever & arquivar.sh#Revisão "sprint", ação',
-    '5.15.3', 'Projeto Ágil/src/processar.py#Revisão "sprint", ação',
+    '5.10.10', `Projeto Ágil/src/Meu Serviço%231.java#${finalHash};Ajuste do serviço Integração #42; etapa 1`,
+    '5.10.20', `Projeto Ágil/src/Novo.java#${renameHash};${user.justificativa}`,
+    '5.10.18', `Projeto Ágil/src/of.spec.ts#${firstHash};${user.justificativa}`,
+    '5.10.1', `Projeto Ágil/web/Visão geral.html#${firstHash};${user.justificativa}`,
+    '5.10.7', `Projeto Ágil/config/regra.yml#${firstHash};${user.justificativa}`,
+    '5.15.1', `Projeto Ágil/ops/rever & arquivar%3B rotina.sh#${firstHash};${user.justificativa}`,
+    '5.15.3', `Projeto Ágil/src/processar.py#${finalHash};${user.justificativa}`,
     '',
   ].join('\n'));
 
@@ -266,8 +275,9 @@ test('atualizar preserva a árvore suja e generate usa as referências locais em
   assert.match(result.stdout, /Projeto Ágil +— +Falha/);
   assert.match(result.stdout, /Falhas 1/);
   assert.equal(readJson(f.userFile).justificativa, '');
+  const hash = f.git(repository, ['rev-parse', '--short', 'origin/main']);
   assert.equal(fs.readFileSync(path.join(f.output, 'MAIO-2026', 'of-2468', 'of-2468.txt'), 'utf8'),
-    '5.10.5\nProjeto Ágil/script.js#\n');
+    `5.10.5\nProjeto Ágil/script.js#${hash};\n`);
   assert.equal(fs.readFileSync(path.join(repository, 'nota local.txt'), 'utf8'), 'rascunho');
 });
 
@@ -276,8 +286,10 @@ test('gerações simultâneas preservam ambas as entregas e falhas deixam o últ
   f.configure({ repeatFiles: 'true' });
   const { repository, java } = f.prepareRemote();
   f.commit(repository, startDate, 'Altera uma vez', { [java]: 'class Servico { int a; }' });
+  const firstHash = f.git(repository, ['rev-parse', '--short', 'HEAD']);
   f.commit(repository, midDate, 'Altera novamente', { [java]: 'class Servico { int a; int b; }' });
 
+  const latestHash = f.git(repository, ['rev-parse', '--short', 'HEAD']);
   const args = f.launchArgs('generateOF.js', ['--sem-atualizar']);
   await Promise.all([
     execute(process.execPath, args, { env: f.env, cwd: f.home }),
@@ -287,7 +299,10 @@ test('gerações simultâneas preservam ambas as entregas e falhas deixam o últ
   assert.deepEqual(fs.readdirSync(month).sort(), ['of-2468', 'of-2468-2']);
   for (const dir of fs.readdirSync(month)) {
     assert.equal(fs.readFileSync(path.join(month, dir, 'of-2468.txt'), 'utf8'), [
-      '5.10.10', 'Projeto Ágil/src/Meu Serviço%231.java#', 'Projeto Ágil/src/Meu Serviço%231.java#', '',
+      '5.10.10',
+      `Projeto Ágil/src/Meu Serviço%231.java#${latestHash};`,
+      `Projeto Ágil/src/Meu Serviço%231.java#${firstHash};`,
+      '',
     ].join('\n'));
   }
 

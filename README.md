@@ -59,7 +59,7 @@ O atualizador mostra o progresso no terminal e lista a branch e o resultado de c
 
 ## Visual do terminal
 
-O painel de atualização mostra progresso, ícones por situação e totais por resultado. A geração e a estimativa destacam a pontuação por item, os arquivos e o avanço em relação à meta configurada. Em janelas estreitas, o painel usa uma lista compacta.
+O painel de atualização mostra progresso e a distribuição dos resultados. A geração e a estimativa exibem gráficos de arquivos por repositório e pontuação por item do guia. O resumo também mostra os commits do período, a porcentagem de arquivos com item do guia e os pontos que faltam para a meta configurada. Em janelas estreitas, o painel usa uma lista compacta.
 
 Para obter texto simples, redirecione a saída ou defina `NO_COLOR=1` no ambiente.
 
@@ -76,13 +76,13 @@ A entrega segue este formato.
 
 ```text
 5.10.10
-meu-projeto/src/Cadastro.java#Adequação das validações de cadastro.
-meu-projeto/src/Endereco.java#Adequação das validações de cadastro.
+meu-projeto/src/Cadastro.java#3c2a1b7;Adequação das validações de cadastro.
+meu-projeto/src/Endereco.java#a4b8d12;Adequação das validações de cadastro.
 5.10.1
-meu-projeto/src/telas/index.html#Atualização da tela inicial.
+meu-projeto/src/telas/index.html#8b6e2a4;Atualização da tela inicial.
 ```
 
-Cada linha de arquivo usa o primeiro `#` como separador. O caminho mantém espaços e acentos. Caracteres reservados no caminho, como `#` e `%`, aparecem codificados como `%23` e `%25`. A justificativa ocupa uma linha. O TXT fica vazio quando nenhum arquivo recebe um código do guia.
+Cada linha usa o formato `arquivo#hash;justificativa`. O hash abreviado vem do Git. O primeiro `#` separa o caminho do hash e o primeiro `;` após o hash inicia a justificativa. Os caracteres `#`, `;` e `%` no caminho aparecem como `%23`, `%3B` e `%25`. A justificativa ocupa uma linha. Quando ela está vazia, a linha termina em `;`. O TXT fica vazio quando nenhum arquivo recebe um código do guia.
 
 A pontuação vem de `modules/pointsList.json`. Com `repeatFiles` desativado, um caminho conta uma vez em cada item do guia. Com `repeatFiles` ativado, cada ocorrência no histórico conta. As atividades informadas em `operations`, `repositories` e `tasks` entram na estimativa e no relatório Git.
 
