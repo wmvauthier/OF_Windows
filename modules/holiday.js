@@ -1,85 +1,87 @@
-module.exports.getHolidayBetweenDates = (dateStart, dateEnd, country, state, city) => {
+const dayMs = 86400000;
 
-    let dateStartBkp = new Date(dateStart);
-    let betweenHolidays = [];
-    let holidays = [];
-
-    while (dateEnd > dateStart || dateStart.getFullYear() === dateEnd.getFullYear()) {
-        holidays = getHolidays(parseInt(dateStart.getFullYear()), country, state, city);
-        dateStart = dateStart.addYears(1);
-    }
-
-    dateStart = dateStartBkp;
-
-    for (let i = 0; i < holidays.length; i++) {
-        const holiday = holidays[i];
-        if (new Date(holiday.m) >= dateStart)
-            if (new Date(holiday.m) <= dateEnd)
-                betweenHolidays.push(holiday);
-    }
-
-    return betweenHolidays;
-
+function utcDay(year, month, day) {
+  const date = new Date(0);
+  date.setUTCFullYear(year, month - 1, day);
+  return date.getTime() / dayMs;
 }
 
-function easterDay(y) {
-    let c = Math.floor(y / 100);
-    let n = y - 19 * Math.floor(y / 19);
-    let k = Math.floor((c - 17) / 25);
-    let i = c - Math.floor(c / 4) - Math.floor((c - k) / 3) + 19 * n + 15;
-    i = i - 30 * Math.floor((i / 30));
-    i = i - Math.floor(i / 28) * (1 - Math.floor(i / 28) * Math.floor(29 / (i + 1)) * Math.floor((21 - n) / 11));
-    let j = y + Math.floor(y / 4) + i + 2 - c + Math.floor(c / 4);
-    j = j - 7 * Math.floor(j / 7);
-    let l = i - j;
-    let m = 3 + Math.floor((l + 40) / 44);
-    let d = l + 28 - 31 * Math.floor(m / 4);
-
-    return new Date(m + "/" + d + "/" + y);
-
-};
-
-function getHolidays(y, country, state, city) {
-
-    let holidays = [
-
-        { m: new Date("01/01/" + y), dia: "Ano Novo", d: new Date("01/01/" + y).toLocaleDateString(), country: "*", state: "*", city: "*" },
-        { m: easterDay(y).addDays(-48), dia: "Carnaval", d: easterDay(y).addDays(-48).toLocaleDateString(), country: "BR", state: "*", city: "*" },
-        { m: easterDay(y).addDays(-47), dia: "Carnaval", d: easterDay(y).addDays(-47).toLocaleDateString(), country: "BR", state: "*", city: "*" },
-        { m: easterDay(y).addDays(-2), dia: "Paix\u00E3o de Cristo", d: easterDay(y).addDays(-2).toLocaleDateString(), country: "BR", state: "*", city: "*" },
-        { m: easterDay(y), dia: "P\u00E1scoa", d: easterDay(y).toLocaleDateString(), country: "BR", state: "*", city: "*" },
-        { m: new Date("04/21/" + y), dia: "Tiradentes", d: new Date("04/21/" + y).toLocaleDateString(), country: "BR", state: "*", city: "*" },
-        { m: easterDay(y).addDays(60), dia: "Corpus Christi", d: easterDay(y).addDays(60).toLocaleDateString(), country: "BR", state: "*", city: "*" },
-        { m: new Date("05/01/" + y), dia: "Dia do Trabalho", d: new Date("05/01/" + y).toLocaleDateString(), country: "BR", state: "*", city: "*" },
-        { m: new Date("09/07/" + y), dia: "Dia da Independ\u00EAncia do Brasil", d: new Date("09/07/" + y).toLocaleDateString(), country: "BR", state: "*", city: "*" },
-        { m: new Date("10/12/" + y), dia: "Nossa Senhora Aparecida", d: new Date("10/12/" + y).toLocaleDateString(), country: "BR", state: "*", city: "*" },
-        { m: new Date("11/02/" + y), dia: "Finados", d: new Date("11/02/" + y).toLocaleDateString(), country: "BR", state: "*", city: "*" },
-        { m: new Date("11/15/" + y), dia: "Proclama\u00E7\u00E3o da Rep\u00FAblica", d: new Date("11/15/" + y).toLocaleDateString(), country: "BR", state: "*", city: "*" },
-        { m: new Date("12/25/" + y), dia: "Natal", d: new Date("12/25/" + y).toLocaleDateString(), country: "BR", state: "*", city: "*" },
-
-        { m: new Date("03/06/" + y), dia: "Data Magna PE", d: new Date("03/06/" + y).toLocaleDateString(), country: "BR", state: "PE", city: "*" },
-        { m: new Date("07/16/" + y), dia: "Nossa Senhora do Carmo", d: new Date("07/16/" + y).toLocaleDateString(), country: "BR", state: "PE", city: "Recife" },
-        { m: new Date("12/08/" + y), dia: "Nossa Senhora da Conceição", d: new Date("12/08/" + y).toLocaleDateString(), country: "BR", state: "PE", city: "Recife" },
-        { m: new Date("06/24/" + y), dia: "São João", d: new Date("06/24/" + y).toLocaleDateString(), country: "BR", state: "PE", city: "*" }
-
-    ];
-
-    let selectedHolidays = [];
-
-    holidays.forEach(holiday => {
-
-        holiday.isPast = holiday.m < new Date() ? true : false;
-
-        if (
-            holiday.country == "*"
-            || holiday.country == country && holiday.state == "*"
-            || holiday.country == country && holiday.state == state && holiday.city == "*"
-            || holiday.country == country && holiday.state == state && holiday.city == city
-        )
-            selectedHolidays.push(holiday);
-            
-    });
-
-    return selectedHolidays;
-
+function localDay(date) {
+  return utcDay(date.getFullYear(), date.getMonth() + 1, date.getDate());
 }
+
+function weekday(day) {
+  return new Date(day * dayMs).getUTCDay();
+}
+
+function businessDays(start, end) {
+  if (start > end) return 0;
+  const length = end - start + 1;
+  let count = Math.floor(length / 7) * 5;
+  for (let offset = 0; offset < length % 7; offset++) {
+    const day = weekday(start + offset);
+    if (day > 0 && day < 6) count++;
+  }
+  return count;
+}
+
+function easterDay(year) {
+  const century = Math.floor(year / 100);
+  const goldenNumber = year % 19;
+  const correction = Math.floor((century - 17) / 25);
+  let epact = (century - Math.floor(century / 4) - Math.floor((century - correction) / 3) + 19 * goldenNumber + 15) % 30;
+  epact -= Math.floor(epact / 28) * (1 - Math.floor(epact / 28) * Math.floor(29 / (epact + 1)) * Math.floor((21 - goldenNumber) / 11));
+  const sunday = (year + Math.floor(year / 4) + epact + 2 - century + Math.floor(century / 4)) % 7;
+  const dateIndex = epact - sunday;
+  const month = 3 + Math.floor((dateIndex + 40) / 44);
+  return utcDay(year, month, dateIndex + 28 - 31 * Math.floor(month / 4));
+}
+
+function holidays(year, settings) {
+  const days = new Map([[utcDay(year, 1, 1), 'Ano Novo']]);
+  if (settings.yourCountry !== 'BR') return days;
+
+  const easter = easterDay(year);
+  days.set(easter - 48, 'Carnaval');
+  days.set(easter - 47, 'Carnaval');
+  days.set(easter - 2, 'Paixão de Cristo');
+  days.set(easter, 'Páscoa');
+  days.set(easter + 60, 'Corpus Christi');
+
+  const dates = [
+    [4, 21, 'Tiradentes'], [5, 1, 'Dia do Trabalho'],
+    [9, 7, 'Independência do Brasil'], [10, 12, 'Nossa Senhora Aparecida'],
+    [11, 2, 'Finados'], [11, 15, 'Proclamação da República'], [12, 25, 'Natal'],
+  ];
+  if (settings.yourState === 'PE') {
+    dates.push([3, 6, 'Data Magna de Pernambuco'], [6, 24, 'São João']);
+    if (settings.yourCity.toLowerCase() === 'recife') {
+      dates.push([7, 16, 'Nossa Senhora do Carmo'], [12, 8, 'Nossa Senhora da Conceição']);
+    }
+  }
+  for (const [month, day, name] of dates) days.set(utcDay(year, month, day), name);
+  return days;
+}
+
+function remainingBusinessDays(user, settings, now = new Date()) {
+  const from = Math.max(localDay(user.start), localDay(now));
+  const to = localDay(user.end);
+  if (from > to) return { count: 0, holidays: [] };
+
+  let count = businessDays(from, to);
+  const upcoming = [];
+  const firstYear = new Date(from * dayMs).getUTCFullYear();
+  for (let year = firstYear; year <= user.end.getFullYear(); year++) {
+    for (const [day, name] of holidays(year, settings)) {
+      const weekdayIndex = weekday(day);
+      if (day < from || day > to || weekdayIndex === 0 || weekdayIndex === 6) continue;
+      count--;
+      upcoming.push({ date: new Date(day * dayMs), name });
+    }
+  }
+
+  upcoming.sort((left, right) => left.date - right.date);
+  return { count, holidays: upcoming };
+}
+
+module.exports = { remainingBusinessDays };

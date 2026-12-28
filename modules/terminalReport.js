@@ -1,154 +1,82 @@
-const userConfig = require('../config/userConfig.json');
-const user = require('../user.json');
-const system = require('./system.js');
-const utils = require('./utils.js');
-const holiday = require('./holiday.js');
+const { remainingBusinessDays } = require('./holiday');
 
-let yourName = userConfig.yourName;
-let yourKey = userConfig.yourKey;
-let yourCountry = userConfig.yourCountry;
-let yourState = userConfig.yourState;
-let yourCity = userConfig.yourCity;
+const decimal = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
+const date = new Intl.DateTimeFormat('pt-BR');
+const calendarDate = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'UTC' });
 
-let choosenDate = user.choosenDate;
-let otherDate = user.otherDate;
-let points = user.points;
-
-let files = user.files;
-
-module.exports.printEstimateTerminalReport = async (totalQtdBkp, othersFinalQTD, SISBBPoints, gitFiles) => {
-
-    let nome = await system.execShellCommand(`echo 👤 Nome: ${yourName}`);
-    let chave = await system.execShellCommand(`echo 🔑 Chave: ${yourKey}`);
-    let periodo = await system.execShellCommand(`echo 📆 Periodo: ${utils.formatDateTerminalReport(choosenDate)} ~ ${utils.formatDateTerminalReport(otherDate)}`);
-
-    let date1 = new Date();
-    let date2 = new Date(otherDate);
-
-    let diffDays = utils.getBusinessDatesCount(date1, date2);
-
-    let choosenDateObj = new Date(choosenDate);
-    let otherDateObj = new Date(otherDate);
-    let holidays = holiday.getHolidayBetweenDates(choosenDateObj, otherDateObj, yourCountry, yourState, yourCity);
-    let tempo = "";
-
-    if (holidays.length > 0) {
-        holidays.forEach(feriado => {
-            if (!feriado.isPast) { diffDays--; }
-        });
-    }
-
-    if (diffDays > 0) {
-        tempo = await system.execShellCommand(`echo ⌛ Tempo restante: ${diffDays - holidays.length} dias`);
-    } else {
-        tempo = await system.execShellCommand(`echo ⌛ Tempo restante: 🚫`);
-    }
-
-    tempo = tempo.slice(0,-1);
-
-    // if (holidays.length > 0) {
-
-    //     if (holidays.length < 10) {
-    //         tempo += ` [\x1b[32m0${holidays.length} feriados 🏖️ ​\x1b[0m] `;
-    //     } else {
-    //         tempo += ` [\x1b[32m${holidays.length} feriados 🏖️ ​\x1b[0m] `;
-    //     }
-
-    // }
-
-    let arquivos = await system.execShellCommand(`echo 📦 Arquivos: ${totalQtdBkp} arquivos`);
-
-    if (othersFinalQTD > 0)
-        arquivos = await system.execShellCommand(`echo 📦 Arquivos: ${totalQtdBkp} + \x1b[33m${othersFinalQTD}\x1b[0m arquivos`);
-
-    let char = utils.returnSISBBStatus(diffDays, SISBBPoints);
-    let pontuacao = await system.execShellCommand(`echo 🎯 Pontuacao: ${SISBBPoints}pts ${char[0]}`);
-
-    if (char[1]) {
-        pontuacao = await system.execShellCommand(`echo 🎯 Pontuacao: ${SISBBPoints}pts ${char[0]} ${char[1]}`);
-    }
-
-    if (char[1] && char[2]) {
-        pontuacao = await system.execShellCommand(`echo 🎯 Pontuacao: ${SISBBPoints}pts ${char[0]} ${char[1]}${char[2]}`);
-    }
-
-    if (points == undefined || points == "undefined")
-        points = 0;
-
-    let pointsDiff = SISBBPoints - points;
-    let pontuacaoArr = pontuacao.split("pts");
-
-    if (files == undefined || files == "undefined")
-        files = [];
-
-    let auxFiles = [];
-
-    gitFiles.forEach(gitFile => {
-
-        let alreadyHas = false;
-
-        gitFile = gitFile.replace("\t", "");
-        gitFile = gitFile.substring(1);
-
-        files.forEach(file => {
-            if (file == gitFile) { alreadyHas = true; }
-        });
-
-        if (!alreadyHas)
-            auxFiles.push(gitFile);
-
-    });
-
-    console.log("=================================");
-    console.log(nome.slice(0,-1));
-    console.log(chave.slice(0,-1));
-    console.log(periodo.slice(0,-1));
-    console.log(tempo);
-
-    if (holidays.length > 0) {
-        holidays.forEach(feriado => {
-            if (feriado.isPast) {
-                console.log('\t' + '\x1b[9m', "" + `🏖️  ${feriado.dia} - (${utils.getDayByDate(feriado.m)} ${utils.formatDate2TerminalReport(feriado.d)})` + "", '\x1b[0m' + ' ');
-            } else {
-                console.log('\t' + '\x1b[0m', "" + `🏖️  ${feriado.dia} - (${utils.getDayByDate(feriado.m)} ${utils.formatDate2TerminalReport(feriado.d)})` + "", '\x1b[0m' + ' ');
-            }
-        });
-    }
-
-    if (auxFiles.length > 0) {
-
-        console.log(`📦 Arquivos: ${totalQtdBkp} arquivos ` + '(' + '\x1b[32m', "+" + auxFiles.length + " arquivos", '\x1b[0m' + ') ');
-
-        auxFiles.forEach(file => {
-            let fileArray = file.split("(");
-            fileArray[1] = fileArray[1].replace(")", "");
-            console.log(`\t📬 ${fileArray[0]}` + '(' + '\x1b[32m', "" + fileArray[1] + "", '\x1b[0m' + ') ');
-        });
-
-        let fortune = await system.execShellCommandDontShowErrors('fortune /usr/share/games/fortunes/brasil');
-
-        while (fortune.includes("\n") || fortune.includes("\t")) {
-            fortune = fortune.replace('\n', '').replace('\t', '');
-        }
-
-        if (!fortune.includes("not found")) {
-            console.log("");
-            console.log(`\t 🧙 ${fortune}`);
-            console.log("");
-        }
-
-    } else {
-        console.log(arquivos.slice(0,-1));
-    }
-
-    if (pointsDiff > 0) {
-        console.log(pontuacaoArr[0] + 'pts ' + '(' + '\x1b[32m' + "+" + pointsDiff + 'pts\x1b[0m' + ') ' + char[0]);
-    } else if (pointsDiff < 0) {
-        console.log(pontuacaoArr[0] + 'pts ' + '(' + '\x1b[31m' + "" + pointsDiff + 'pts\x1b[0m' + ') ' + char[0]);
-    } else {
-        console.log(pontuacao.slice(0,-1));
-    }
-
-    console.log("=================================");
-
+function cleanText(value) {
+  return String(value).replace(/[\u0000-\u001F\u007F-\u009F\u2028\u2029]+/g, ' ').trim();
 }
+
+function periodText(user) {
+  return `${date.format(user.start)} a ${date.format(user.end)}`;
+}
+
+function itemName(item) {
+  return item.name.trim().replaceAll('_', ' ');
+}
+
+function printUpdates(results) {
+  let failed = 0;
+  for (const result of results) {
+    const name = cleanText(result.repository.name);
+    if (result.error) {
+      failed++;
+      console.warn(`  ! ${name} · ${cleanText(result.error)}`);
+    } else {
+      console.log(`  ${name} · ${result.status}`);
+    }
+  }
+  return failed;
+}
+
+function printSummary(title, summary, user, settings) {
+  console.log(`\n${title}  ·  ${periodText(user)}`);
+  const author = [settings.yourName, user.author].filter(Boolean).map(cleanText).join(' · ');
+  console.log(author);
+  console.log(`${summary.projects.length} repositório(s)  ·  ${summary.fileCount} arquivo(s) pontuado(s)`
+    + (summary.others ? `  ·  ${summary.others} sem item do guia` : ''));
+
+  if (summary.groups.length) {
+    console.log('\nItem do guia     Qtd.       Pontos   Atividade');
+    for (const { item, count } of summary.groups) {
+      const points = decimal.format(item.value * count);
+      console.log(`${item.code.padEnd(13)} ${String(count).padStart(7)} ${points.padStart(12)}   ${itemName(item)}`);
+    }
+  }
+  const goal = settings.metaPoints > 0 ? `  ·  Meta de ${decimal.format(settings.metaPoints)} pts` : '';
+  console.log(`\nTotal  ${decimal.format(summary.points)} pts${goal}`);
+}
+
+function printEstimateProgress(user, settings, summary, currentFiles) {
+  const previousPoints = Number(user.data.points) || 0;
+  const change = summary.points - previousPoints;
+  if (change) console.log(`Variação desde a última estimativa  ${change > 0 ? '+' : ''}${decimal.format(change)} pts`);
+
+  const previousFiles = new Set(Array.isArray(user.data.files) ? user.data.files : []);
+  const added = [...new Set(currentFiles)].filter(file => !previousFiles.has(file));
+  if (added.length) {
+    console.log(`\nNovos arquivos pontuados  ${added.length}`);
+    for (const file of added.slice(0, 10)) console.log(`  ${cleanText(file)}`);
+    if (added.length > 10) console.log(`  Mais ${added.length - 10} arquivo(s)`);
+  }
+
+  const remaining = remainingBusinessDays(user, settings);
+  console.log(`Dias úteis restantes  ${remaining.count}`);
+  if (remaining.holidays.length) {
+    const upcoming = remaining.holidays.slice(0, 5).map(day =>
+      `${calendarDate.format(day.date)} ${day.name}`).join(' · ');
+    console.log(`Calendário de referência  ${upcoming}`);
+  }
+}
+
+function runCli(main) {
+  main(process.argv.slice(2)).then(code => {
+    if (code) process.exitCode = code;
+  }).catch(error => {
+    for (const line of error.message.split('\n')) console.error(`! ${cleanText(line)}`);
+    process.exitCode = 1;
+  });
+}
+
+module.exports = { cleanText, itemName, periodText, printUpdates, printSummary, printEstimateProgress, runCli };

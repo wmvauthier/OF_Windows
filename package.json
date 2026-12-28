@@ -1,15 +1,17 @@
 {
   "name": "of",
-  "version": "1.0.0",
-  "description": "",
-  "main": "entregateOF.js",
+  "version": "2.0.0",
+  "description": "Geração de ordens de faturamento a partir do histórico Git.",
+  "main": "generateOF.js",
   "dependencies": {
-    "exceljs": "^4.2.1",
-    "puppeteer": "^14.1.1"
+    "exceljs": "4.4.0"
   },
-  "devDependencies": {},
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "configurar": "node config/configure.js",
+    "generate": "node generateOF.js",
+    "estimate": "node estimateOF.js",
+    "updateRepositories": "node updateRepositories.js",
+    "test": "node --test"
   },
   "repository": {
     "type": "git",
@@ -20,5 +22,15 @@
   "bugs": {
     "url": "https://github.com/pedroMiranda7410/generateOF/issues"
   },
-  "homepage": "https://github.com/pedroMiranda7410/generateOF#readme"
+  "homepage": "https://github.com/pedroMiranda7410/generateOF#readme",
+  "private": true,
+  "engines": {
+    "node": ">=20.19.0"
+  },
+  "overrides": {
+    "exceljs": {
+      "unzipper": "0.12.5",
+      "uuid": "11.1.1"
+    }
+  }
 }

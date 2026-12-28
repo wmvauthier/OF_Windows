@@ -1,0 +1,15 @@
+{
+  "directory": "../repositorios",
+  "directoryOF": "./saida",
+  "yourName": "",
+  "yourKey": "",
+  "repeatFiles": false,
+  "concurrency": 4,
+  "yourCountry": "BR",
+  "yourState": "",
+  "yourCity": "",
+  "metaPoints": 0,
+  "baseXLS": "SimuladorBase.xlsx",
+  "baseSheet": "Orçamento",
+  "hermesXLS": "SimuladorBase2.xlsx"
+}
