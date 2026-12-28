@@ -12,7 +12,7 @@ async function analyzeRepository(repository, settings, user) {
   const until = Math.floor(user.end.getTime() / 1000);
   const args = [
     'log', '--all', '--no-merges', '--no-color', '--no-show-signature', '--no-notes',
-    '--since-as-filter=@' + since, '--until=@' + until,
+    '--since=@' + since, '--until=@' + until,
     '--fixed-strings', '--regexp-ignore-case', '--author=' + user.author,
     '--name-status', '-z', '--find-renames', '--encoding=UTF-8',
     '--format=format:%x00commit%x00%h%x00%as%x00%s%x00',

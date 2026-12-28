@@ -32,8 +32,8 @@ async function updateRepository(repository) {
   try {
     await runGit(repository, ['fetch', '--all', '--prune', '--tags', '--no-recurse-submodules']);
     const status = await runGit(repository, [
-      'status', '--porcelain=v2', '--branch', '--ahead-behind', '--untracked-files=normal',
-      '--ignore-submodules=none', '--no-renames', '-z',
+      'status', '--porcelain=v2', '--branch', '--untracked-files=normal',
+      '--ignore-submodules=none', '-z',
     ], readWorktreeStatus);
     const { branch, ahead, behind } = status;
     outcome = { repository, branch, ahead, behind };
