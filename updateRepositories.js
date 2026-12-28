@@ -1,14 +1,19 @@
 const { findRepositories, mapLimited, nulFields, runGit } = require('./modules/git');
 const { loadSettings } = require('./modules/settings');
-const { printUpdates, runCli } = require('./modules/terminalReport');
+const { startUpdateProgress, printUpdates, runCli } = require('./modules/terminalReport');
 
 async function readWorktreeStatus(stream) {
   const status = { dirty: false, detached: false, initial: false, ahead: 0, behind: 0 };
+  const headField = '# branch.head ';
   for await (const field of nulFields(stream)) {
     if (status.dirty) continue;
-    if (field === '# branch.head (detached)') status.detached = true;
-    else if (field === '# branch.oid (initial)') status.initial = true;
-    else if (field.startsWith('# branch.ab ')) {
+    if (field.startsWith(headField)) {
+      const name = field.slice(headField.length);
+      status.detached = name === '(detached)';
+      if (!status.detached) status.branch = name;
+    } else if (field === '# branch.oid (initial)') {
+      status.initial = true;
+    } else if (field.startsWith('# branch.ab ')) {
       const match = /\+(\d+) -(\d+)/.exec(field);
       if (match) {
         status.tracked = true;
@@ -23,29 +28,47 @@ async function readWorktreeStatus(stream) {
 }
 
 async function updateRepository(repository) {
+  let outcome = { repository };
   try {
     await runGit(repository, ['fetch', '--all', '--prune', '--tags', '--no-recurse-submodules']);
     const status = await runGit(repository, [
       'status', '--porcelain=v2', '--branch', '--ahead-behind', '--untracked-files=normal',
       '--ignore-submodules=none', '--no-renames', '-z',
     ], readWorktreeStatus);
+    const { branch, ahead, behind } = status;
+    outcome = { repository, branch, ahead, behind };
 
-    if (status.dirty) return { repository, status: 'mudanças locais preservadas' };
-    if (status.detached) return { repository, status: 'HEAD destacado, referências atualizadas' };
-    if (status.initial) return { repository, status: 'repositório sem commits locais' };
-    if (!status.tracked) return { repository, status: 'branch sem upstream disponível' };
-    if (status.ahead && status.behind) return { repository, status: 'branches divergentes, referências atualizadas' };
-    if (!status.behind) return { repository, status: 'em dia' };
+    if (status.dirty) return { ...outcome, status: 'dirty' };
+    if (status.detached) return { ...outcome, status: 'detached' };
+    if (status.initial) return { ...outcome, status: 'initial' };
+    if (!status.tracked) return { ...outcome, status: 'untracked' };
+    if (ahead && behind) return { ...outcome, status: 'diverged' };
+    if (ahead) return { ...outcome, status: 'ahead' };
+    if (!behind) return { ...outcome, status: 'current' };
 
     await runGit(repository, ['merge', '--ff-only', '--no-autostash', '@{upstream}']);
-    return { repository, status: 'branch atualizado por fast-forward' };
+    return { ...outcome, status: 'updated' };
   } catch (error) {
-    return { repository, error: error.message };
+    return { ...outcome, status: 'failed', error: error.message };
   }
 }
 
-function updateRepositories(repositories, concurrency) {
-  return mapLimited(repositories, concurrency, updateRepository);
+async function updateRepositories(repositories, concurrency) {
+  const progress = startUpdateProgress(repositories.length, concurrency);
+  const started = performance.now();
+  let completed = 0;
+  let updates;
+  try {
+    updates = await mapLimited(repositories, concurrency, async repository => {
+      const result = await updateRepository(repository);
+      progress(++completed);
+      return result;
+    });
+  } finally {
+    progress();
+  }
+  const failed = printUpdates(updates, performance.now() - started);
+  return { updates, failed };
 }
 
 async function main(args) {
@@ -57,9 +80,8 @@ async function main(args) {
 
   const settings = await loadSettings();
   const repositories = await findRepositories(settings);
-  console.log(`Atualizando ${repositories.length} repositório(s) Git…`);
-  const results = await updateRepositories(repositories, settings.concurrency);
-  return printUpdates(results) ? 1 : 0;
+  const { failed } = await updateRepositories(repositories, settings.concurrency);
+  return failed ? 1 : 0;
 }
 
 if (require.main === module) runCli(main);

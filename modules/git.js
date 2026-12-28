@@ -78,7 +78,11 @@ async function runGit(repository, args, read = drain) {
   ]) {
     delete env[key];
   }
-  const child = spawn('git', ['--no-pager', ...args], {
+  const authOptions = args[0] === 'fetch' ? [
+    '-c', 'credential.https://github.com.helper=',
+    '-c', 'credential.https://github.com.helper=!gh auth git-credential',
+  ] : [];
+  const child = spawn('git', ['--no-pager', ...authOptions, ...args], {
     cwd: repository.path,
     stdio: ['ignore', 'pipe', 'pipe'],
     windowsHide: true,

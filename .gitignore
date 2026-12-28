@@ -2,9 +2,7 @@ node_modules/
 user.json
 user2.json
 config/userConfig.json
-passwords.json
-configpasswords.json
-SimuladorBase2.xlsx
+OFs Anteriores/
 saida/
 /*-[0-9][0-9][0-9][0-9]/of-*/
 .teste-of-*/

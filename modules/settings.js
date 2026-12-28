@@ -69,7 +69,6 @@ async function loadSettings() {
 
   const metaPoints = Number(data.metaPoints);
   return {
-    ...data,
     directory: path.resolve(projectRoot, configuredDirectory),
     directoryOF: path.resolve(projectRoot, textField(data.directoryOF, 'directoryOF').trim() || '.'),
     yourName: textField(data.yourName, 'yourName').trim(),
@@ -91,9 +90,11 @@ async function loadUser(settings, { requireNumber = false } = {}) {
   if (start > end) throw new Error('choosenDate deve ser anterior ou igual a otherDate.');
   end.setHours(23, 59, 59, 999);
 
-  const author = settings.yourKey || textField(data.chave, 'chave').trim();
+  const author = textField(data.autorGit, 'autorGit').trim()
+    || settings.yourKey
+    || textField(data.chave, 'chave').trim();
   if (!author || /[\r\n\0]/.test(author)) {
-    throw new Error('Informe a chave ou o e-mail do autor em yourKey ou em chave.');
+    throw new Error('Informe o e-mail ou o identificador dos commits em autorGit no user.json.');
   }
 
   const numeroOF = typeof data.numeroOF === 'number' || typeof data.numeroOF === 'string'
@@ -125,16 +126,6 @@ async function loadUser(settings, { requireNumber = false } = {}) {
   };
 }
 
-function spreadsheetSettings(settings) {
-  const template = path.resolve(projectRoot, textField(settings.baseXLS, 'baseXLS').trim() || 'SimuladorBase.xlsx');
-  const sheet = textField(settings.baseSheet, 'baseSheet').trim() || 'Orçamento';
-  const name = textField(settings.hermesXLS, 'hermesXLS').trim() || 'SimuladorBase2.xlsx';
-  if (!/^[^<>:"/\\|?*\u0000-\u001F]+\.xlsx$/i.test(name) || /^(con|prn|aux|nul|com[1-9]|lpt[1-9])\./i.test(name)) {
-    throw new Error('hermesXLS deve ser um nome de arquivo .xlsx válido.');
-  }
-  return { template, sheet, name };
-}
-
 async function saveUserState(user, changes = {}) {
   const data = { ...user.data, justificativa: user.justificativa, ...changes };
   const formatted = JSON.stringify(data, null, 2) + '\n';
@@ -154,4 +145,4 @@ async function saveUserState(user, changes = {}) {
   }
 }
 
-module.exports = { loadSettings, loadUser, saveUserState, spreadsheetSettings };
+module.exports = { loadSettings, loadUser, saveUserState };

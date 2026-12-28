@@ -1,6 +1,6 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
-const { cleanText, itemName, periodText } = require('./terminalReport');
+const { cleanText, describeUpdate, itemName, periodText } = require('./terminalReport');
 
 const monthFormat = new Intl.DateTimeFormat('pt-BR', { month: 'long' });
 
@@ -41,7 +41,8 @@ function renderDetailedReport(summary, user, settings, updates) {
   if (updates.length) {
     lines.push('', 'ATUALIZAÇÃO DOS REPOSITÓRIOS');
     for (const update of updates) {
-      lines.push(`${cleanText(update.repository.name)} · ${cleanText(update.error || update.status)}`);
+      const { label, detail } = describeUpdate(update);
+      lines.push([cleanText(update.repository.name), cleanText(update.branch || ''), label, detail].filter(Boolean).join(' · '));
     }
   }
 
@@ -80,7 +81,7 @@ async function publish(staging, destination) {
   }
 }
 
-async function writeReports(summary, user, settings, updates, spreadsheet) {
+async function writeReports(summary, user, settings, updates) {
   const month = monthFormat.format(user.end).toLocaleUpperCase('pt-BR');
   const periodDirectory = path.join(settings.directoryOF, `${month}-${user.end.getFullYear()}`);
   const name = `of-${user.numeroOF}`;
@@ -92,15 +93,8 @@ async function writeReports(summary, user, settings, updates, spreadsheet) {
     await fs.writeFile(path.join(staging, delivery), renderDelivery(summary, user), 'utf8');
     await fs.writeFile(path.join(staging, report), renderDetailedReport(summary, user, settings, updates), 'utf8');
 
-    if (spreadsheet) {
-      const { writeSpreadsheet } = require('./xlsManager');
-      await writeSpreadsheet(path.join(staging, spreadsheet.name), spreadsheet, summary);
-    }
-
     const destination = await publish(staging, path.join(periodDirectory, name));
-    const files = [delivery, report];
-    if (spreadsheet) files.push(spreadsheet.name);
-    return files.map(file => path.join(destination, file));
+    return [delivery, report].map(file => path.join(destination, file));
   } finally {
     await fs.rm(staging, { recursive: true, force: true });
   }

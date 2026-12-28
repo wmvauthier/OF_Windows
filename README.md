@@ -4,7 +4,7 @@ Gera o arquivo de uma Ordem de Faturamento (OF) a partir dos commits Git de um a
 
 ## Preparar o projeto
 
-É preciso ter Node.js 20.19 ou superior e Git 2.40 ou superior no PATH. Os comandos abaixo funcionam no PowerShell, no Prompt de Comando e no Bash.
+Tenha Node.js 20.19 ou superior, Git 2.40 ou superior e o GitHub CLI (`gh`) no PATH. Os comandos abaixo funcionam no PowerShell, no Prompt de Comando e no Bash.
 
 ```bash
 npm ci
@@ -12,17 +12,16 @@ npm run configurar
 ```
 
 1. Em `config/userConfig.json`, preencha `directory` com a pasta que contém os clones Git e `directoryOF` com o destino dos relatórios. Em JSON no Windows, use caminhos como `C:/Projetos/repositorios`. Caminhos relativos partem da pasta do projeto.
-2. Em `user.json`, preencha `numeroOF`, o período e a chave ou o e-mail do autor. A chave pode ficar em `yourKey` na configuração geral ou em `chave` no arquivo da OF. `yourKey` tem prioridade.
-3. Configure o acesso aos remotos pelo Git Credential Manager, por SSH ou pelo gerenciador de credenciais usado no seu ambiente.
-4. Execute `npm run generate`.
+2. Em `user.json`, preencha `numeroOF`, o período e `autorGit` com o e-mail ou identificador presente nos commits que serão contabilizados.
+3. Execute `npm run generate`. Se a sessão local do GitHub precisar de autenticação, siga as instruções do `gh auth login` no terminal e no navegador.
 
-`npm run configurar` cria os arquivos locais de configuração a partir dos exemplos. Se você já usa o projeto, pode copiar seu `user.json` e seu `config/userConfig.json` para esta versão.
+`npm run configurar` cria os arquivos locais de configuração a partir dos exemplos. Você pode reaproveitar `user.json` e `config/userConfig.json` de uma versão anterior. O autor informado em `yourKey` ou `chave` continua aceito quando `autorGit` estiver vazio.
 
 ## Preencher a OF
 
 ```json
 {
-  "chave": "SEU_USUARIO",
+  "autorGit": "autor@exemplo.com",
   "numeroOF": "12345",
   "choosenDate": "2026-05-01",
   "otherDate": "2026-05-31",
@@ -38,7 +37,7 @@ npm run configurar
 }
 ```
 
-O período inclui o primeiro e o último dia no fuso horário da máquina e usa a data do registro do commit pelo Git. A busca considera as referências Git locais e remotas disponíveis, usa a chave como texto literal no autor e exclui commits de merge.
+O período inclui o primeiro e o último dia no fuso horário da máquina e usa a data do registro do commit pelo Git. A busca considera as referências Git locais e remotas disponíveis, filtra o autor pelo texto de `autorGit` e exclui commits de merge.
 
 `justificativa` fornece o texto padrão. Em `justificativasPorArquivo`, use o caminho completo a partir do nome do repositório, com barras `/`. Um valor específico vazio gera uma justificativa vazia para aquele arquivo. Uma justificativa omitida em uma configuração antiga é inicializada como texto vazio.
 
@@ -46,15 +45,17 @@ O período inclui o primeiro e o último dia no fuso horário da máquina e usa 
 
 | Comando | Resultado |
 | --- | --- |
-| `npm run generate` | Atualiza os repositórios e gera o TXT da OF, o relatório Git e a planilha. |
-| `npm run generate -- --sem-atualizar` | Gera a OF com o histórico já disponível na máquina. |
-| `npm run generate -- --sem-planilha` | Gera o TXT da OF e o relatório Git. |
-| `npm run updateRepositories` | Executa a mesma atualização do gerador de forma independente. |
-| `npm run estimate` | Calcula a pontuação usando o histórico local e atualiza a estimativa em `user.json`. |
-| `npm run estimate -- --atualizar` | Atualiza os repositórios antes de calcular a estimativa. |
-| `npm test` | Executa os testes com repositórios Git temporários. |
+| `npm run generate` | Verifica a sessão do GitHub, atualiza os repositórios e gera o TXT da OF e o relatório Git. |
+| `npm run generate -- --sem-atualizar` | Gera a OF usando apenas o histórico local. |
+| `npm run updateRepositories` | Atualiza os repositórios usando a sessão Git já configurada. |
+| `npm run estimate` | Verifica a sessão, calcula a pontuação com o histórico local e grava a estimativa em `user.json`. |
+| `npm run estimate -- --atualizar` | Verifica a sessão e atualiza os repositórios antes de calcular. |
+| `npm run estimate -- --offline` | Calcula a pontuação usando apenas o histórico local. |
+| `npm test` | Executa os testes com repositórios Git temporários e sessões do GitHub simuladas. |
 
-A atualização baixa as referências dos remotos. O checkout avança por fast-forward quando a árvore de trabalho está limpa e a branch acompanha um upstream compatível. Em caso de falha no remoto, o gerador registra o ocorrido, usa o histórico local disponível e retorna código `1` para sinalizar a falha de atualização.
+O `generate` e o `estimate` verificam a sessão em `github.com` com `gh auth status`. Quando a sessão está ausente ou inválida, o projeto abre o fluxo de autenticação do `gh` e valida a sessão antes de seguir. Os fetches HTTPS de `github.com` usam a sessão do GitHub CLI. Remotos SSH usam as chaves configuradas no ambiente.
+
+O atualizador mostra o progresso no terminal e lista a branch e o resultado de cada repositório. A branch avança por fast-forward quando a árvore de trabalho está limpa e há um upstream compatível. Se uma atualização falhar, o gerador registra o ocorrido, usa as referências locais disponíveis e retorna código `1`.
 
 ## Arquivos gerados
 
@@ -64,7 +65,6 @@ Para o exemplo, com `directoryOF` igual a `./saida`, a pasta será `saida/MAIO-2
 | --- | --- |
 | `of-12345.txt` | Entrega em UTF-8 com um bloco por item do guia. |
 | `relatorio-git.txt` | Pontuação, resumo da atualização e histórico por repositório, com os hashes dos commits e os arquivos sem categoria. |
-| `SimuladorBase2.xlsx` | Planilha preenchida a partir de `SimuladorBase.xlsx`. A planilha usa os códigos do TXT para os arquivos pontuados e segue a pontuação do terminal. Você pode definir outro modelo, aba ou nome de saída com `baseXLS`, `baseSheet` e `hermesXLS`. |
 
 A entrega segue este formato.
 
@@ -78,6 +78,6 @@ meu-projeto/src/telas/index.html#Atualização da tela inicial.
 
 Cada linha de arquivo usa o primeiro `#` como separador. O caminho mantém espaços e acentos. Caracteres reservados no caminho, como `#` e `%`, aparecem codificados como `%23` e `%25`. A justificativa ocupa uma linha. O TXT fica vazio quando nenhum arquivo recebe um código do guia.
 
-A pontuação vem de `modules/pointsList.json`. Com `repeatFiles` desativado, um caminho conta uma vez em cada item do guia. Com `repeatFiles` ativado, cada ocorrência no histórico conta. As atividades informadas em `operations`, `repositories` e `tasks` entram na estimativa e na planilha.
+A pontuação vem de `modules/pointsList.json`. Com `repeatFiles` desativado, um caminho conta uma vez em cada item do guia. Com `repeatFiles` ativado, cada ocorrência no histórico conta. As atividades informadas em `operations`, `repositories` e `tasks` entram na estimativa e no relatório Git.
 
 `concurrency` controla quantos repositórios são processados em paralelo. O valor padrão é `4`. A geração faz uma consulta de histórico por repositório e usa os mesmos dados para montar todos os relatórios.

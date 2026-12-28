@@ -16,17 +16,92 @@ function itemName(item) {
   return item.name.trim().replaceAll('_', ' ');
 }
 
-function printUpdates(results) {
-  let failed = 0;
-  for (const result of results) {
-    const name = cleanText(result.repository.name);
-    if (result.error) {
-      failed++;
-      console.warn(`  ! ${name} · ${cleanText(result.error)}`);
-    } else {
-      console.log(`  ${name} · ${result.status}`);
-    }
+const repositoryStatuses = {
+  updated: { label: 'Atualizado', color: 32 },
+  current: { label: 'Em dia', color: 32 },
+  ahead: { label: 'Commits locais', color: 36 },
+  dirty: { label: 'Alterações locais', color: 33 },
+  diverged: { label: 'Branches divergentes', color: 33 },
+  untracked: { label: 'Sem upstream', color: 33 },
+  detached: { label: 'HEAD destacado', color: 33 },
+  initial: { label: 'Sem commits', color: 33 },
+  failed: { label: 'Falha', color: 31 },
+};
+
+function commits(count) {
+  return `${count} ${count === 1 ? 'commit' : 'commits'}`;
+}
+
+function describeUpdate(update) {
+  const { label, color } = repositoryStatuses[update.status];
+  const detail = [];
+  if (update.status === 'updated') {
+    detail.push(`${commits(update.behind)} por fast-forward`);
+  } else {
+    if (update.status === 'dirty') detail.push('mudanças locais preservadas');
+    if (update.ahead) detail.push(`${commits(update.ahead)} à frente`);
+    if (update.behind) detail.push(`${commits(update.behind)} atrás`);
+    if (update.error) detail.push(cleanText(update.error));
   }
+  return { label, color, detail: detail.join(' · ') };
+}
+
+function startUpdateProgress(total, concurrency) {
+  const workers = Math.min(total, concurrency);
+  console.log('\nAtualização dos repositórios');
+  console.log(`${total} ${total === 1 ? 'repositório' : 'repositórios'} · ${workers} em paralelo`);
+
+  const output = process.stdout;
+  const interactive = output.isTTY && process.env.TERM !== 'dumb';
+  const draw = completed => {
+    if (!interactive) return;
+    output.cursorTo(0);
+    output.clearLine(0);
+    if (completed === undefined) return;
+
+    const filled = Math.floor(completed * 16 / total);
+    const meter = '━'.repeat(filled) + '─'.repeat(16 - filled);
+    output.write(`  ${meter}  ${completed}/${total} concluídos`);
+  };
+  draw(0);
+  return draw;
+}
+
+function fitColumn(value, width) {
+  const visible = value.length > width ? value.slice(0, width - 1) + '…' : value;
+  return visible.padEnd(width);
+}
+
+function printUpdates(updates, elapsed) {
+  const rows = updates.map(update => ({
+    name: cleanText(update.repository.name),
+    branch: cleanText(update.branch || '—'),
+    ...describeUpdate(update),
+  }));
+  const terminalWidth = process.stdout.columns || Infinity;
+  const nameWidth = Math.min(Math.max(12, ...rows.map(row => row.name.length)),
+    Math.max(12, Math.floor((terminalWidth - 23) * 0.55)));
+  const branchWidth = Math.min(Math.max(10, ...rows.map(row => row.branch.length)),
+    Math.max(10, terminalWidth - nameWidth - 26));
+  const useColor = process.stdout.isTTY && process.env.NO_COLOR === undefined && process.env.TERM !== 'dumb';
+  const columnGap = '   ';
+  console.log(`\n  ${fitColumn('Repositório', nameWidth)}${columnGap}${fitColumn('Branch', branchWidth)}${columnGap}Situação`);
+  for (const row of rows) {
+    const label = useColor ? `\x1b[${row.color}m${row.label}\x1b[0m` : row.label;
+    console.log(`  ${fitColumn(row.name, nameWidth)}${columnGap}${fitColumn(row.branch, branchWidth)}${columnGap}${label}`);
+    const details = [
+      row.name.length > nameWidth ? row.name : '',
+      row.branch.length > branchWidth ? row.branch : '',
+      row.detail,
+    ].filter(Boolean);
+    if (details.length) console.log(`    ↳ ${details.join(' · ')}`);
+  }
+
+  const advanced = updates.filter(update => update.status === 'updated').length;
+  const current = updates.filter(update => update.status === 'current').length;
+  const failed = updates.filter(update => update.status === 'failed').length;
+  const observations = updates.length - advanced - current - failed;
+  console.log(`\n  Atualizados ${advanced} · Em dia ${current} · Observações ${observations} · Falhas ${failed} · ${decimal.format(elapsed / 1000)} s`);
   return failed;
 }
 
@@ -79,4 +154,7 @@ function runCli(main) {
   });
 }
 
-module.exports = { cleanText, itemName, periodText, printUpdates, printSummary, printEstimateProgress, runCli };
+module.exports = {
+  cleanText, describeUpdate, itemName, periodText, startUpdateProgress, printUpdates,
+  printSummary, printEstimateProgress, runCli,
+};

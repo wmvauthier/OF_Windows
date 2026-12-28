@@ -19,6 +19,41 @@ function readJson(file) {
   return JSON.parse(fs.readFileSync(file, 'utf8'));
 }
 
+function installGhStub() {
+  const childProcess = require('node:child_process');
+  const spawn = childProcess.spawn;
+  function ghCommand() {
+    const fs = require('node:fs');
+    const args = process.argv.slice(1);
+    const log = process.env.OF_TEST_AUTH_LOG;
+    const mode = process.env.OF_TEST_AUTH_MODE;
+    const session = log + '.active';
+    fs.appendFileSync(log, JSON.stringify(args) + '\n');
+    if (args[1] === 'status') {
+      if (mode === 'legacy' && args.includes('--active')) {
+        console.error('unknown flag: --active');
+        process.exitCode = 1;
+      } else if (mode === 'network') {
+        console.error('could not reach api.github.com');
+        process.exitCode = 1;
+      } else if (mode === 'login' && !fs.existsSync(session)) {
+        process.exitCode = 4;
+      } else if (mode === 'cancelled') {
+        console.error('You are not logged into any GitHub hosts. To log in, run: gh auth login');
+        process.exitCode = 1;
+      }
+    } else if (args[1] === 'login' && mode !== 'cancelled') {
+      fs.writeFileSync(session, '');
+    } else {
+      process.exitCode = 1;
+    }
+  }
+
+  childProcess.spawn = (command, args, options) => command === 'gh'
+    ? spawn(process.execPath, ['-e', '(' + ghCommand.toString() + ')()', '--', ...args], options)
+    : spawn(command, args, options);
+}
+
 function fixture(t) {
   const home = fs.mkdtempSync(path.join(root, '.teste-of-'));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
@@ -27,7 +62,7 @@ function fixture(t) {
 
   for (const entry of [
     'config', 'modules', 'generateOF.js', 'estimateOF.js', 'updateRepositories.js',
-    'user.example.json', 'SimuladorBase.xlsx',
+    'user.example.json',
   ]) {
     fs.cpSync(path.join(root, entry), path.join(project, entry), { recursive: true });
   }
@@ -37,6 +72,9 @@ function fixture(t) {
   const output = path.join(home, 'saída');
   const userFile = path.join(project, 'user.json');
   const configFile = path.join(project, 'config', 'userConfig.json');
+  const ghStub = path.join(home, 'simulador-gh.cjs');
+  const authLog = path.join(home, 'gh.jsonl');
+  fs.writeFileSync(ghStub, '(' + installGhStub.toString() + ')();\n');
   const env = {
     ...process.env,
     GIT_CONFIG_NOSYSTEM: '1',
@@ -46,11 +84,17 @@ function fixture(t) {
     GIT_COMMITTER_NAME: 'Equipe OF',
     GIT_COMMITTER_EMAIL: 'Dev.Of+42@example.org',
     TZ: 'America/Recife',
+    OF_TEST_AUTH_LOG: authLog,
+    OF_TEST_AUTH_MODE: 'active',
   };
 
-  const launch = (script, args = [], extraEnv = {}) => spawnSync(process.execPath, [path.join(project, script), ...args], {
+  const launchArgs = (script, args = []) => ['--require', ghStub, path.join(project, script), ...args];
+  const launch = (script, args = [], extraEnv = {}) => spawnSync(process.execPath, launchArgs(script, args), {
     cwd: home, encoding: 'utf8', env: { ...env, ...extraEnv },
   });
+  const authCommands = () => fs.existsSync(authLog)
+    ? fs.readFileSync(authLog, 'utf8').trim().split('\n').map(line => JSON.parse(line))
+    : [];
   const git = (cwd, args, extraEnv = {}) => execFileSync('git', args, {
     cwd, env: { ...env, ...extraEnv }, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
   }).trim();
@@ -73,7 +117,7 @@ function fixture(t) {
     assert.equal(launch('config/configure.js').status, 0);
     writeJson(configFile, { ...readJson(configFile), directory: repositories, directoryOF: output, ...overrides });
     writeJson(userFile, {
-      ...readJson(userFile), numeroOF: '2468', chave: 'DEV.OF+42',
+      ...readJson(userFile), numeroOF: '2468', autorGit: 'DEV.OF+42',
       choosenDate: '2026-05-01', otherDate: '2026-05-31',
     });
   }
@@ -95,7 +139,7 @@ function fixture(t) {
     return { source, repository, java };
   }
 
-  return { home, project, repositories, configFile, userFile, output, env, git, commit, configure, prepareRemote, launch };
+  return { home, repositories, configFile, userFile, output, env, git, commit, configure, prepareRemote, launch, launchArgs, authCommands };
 }
 
 function successful(result) {
@@ -112,11 +156,10 @@ test('configuração inicial inclui justificativa e preserva arquivos existentes
   assert.equal(readJson(f.userFile).justificativa, 'Justificativa já definida');
 });
 
-test('generate atualiza o checkout, respeita o período e gera o TXT e a planilha', async t => {
+test('generate reutiliza a sessão, atualiza o checkout e gera os textos da OF', t => {
   const f = fixture(t);
   f.configure();
   const { source, repository, java } = f.prepareRemote();
-  const beforeTemplate = fs.readFileSync(path.join(f.project, 'SimuladorBase.xlsx'));
 
   f.commit(source, startDate, 'Primeiro segundo do período', {
     [java]: 'class Servico { int valor; }',
@@ -151,11 +194,16 @@ test('generate atualiza o checkout, respeita o período e gera o TXT e a planilh
 
   const traceFile = path.join(f.home, 'git-trace.jsonl');
   const stdout = successful(f.launch('generateOF.js', [], { GIT_TRACE2_EVENT: traceFile }));
-  assert.match(stdout, /branch atualizado por fast-forward/);
+  assert.match(stdout, /GitHub · sessão ativa/);
+  assert.match(stdout, /Projeto Ágil +main +Atualizado/);
+  assert.match(stdout, /5 commits por fast-forward/);
+  assert.match(stdout, /Atualizados 1 · Em dia 0 · Observações 0 · Falhas 0/);
+  assert.deepEqual(f.authCommands(), [['auth', 'status', '--hostname', 'github.com', '--active']]);
   const commands = fs.readFileSync(traceFile, 'utf8').trim().split('\n').map(line => JSON.parse(line))
     .filter(event => event.event === 'start' && event.argv[1] === '--no-pager')
-    .map(event => event.argv[2]);
-  assert.deepEqual(commands, ['fetch', 'status', 'merge', 'log']);
+    .map(event => event.argv.slice(2));
+  assert.deepEqual(commands.map(args => args[0] === '-c' ? args[4] : args[0]), ['fetch', 'status', 'merge', 'log']);
+  assert.ok(commands[0].includes('credential.https://github.com.helper=!gh auth git-credential'));
   assert.equal(f.git(repository, ['rev-parse', 'HEAD']), f.git(source, ['rev-parse', 'HEAD']));
   assert.match(stdout, /161 pts/);
 
@@ -177,23 +225,15 @@ test('generate atualiza o checkout, respeita o período e gera o TXT e a planilh
   assert.match(report, /sem item {2}Projeto Ágil\/data\/arquivo\.bin/);
   assert.doesNotMatch(report, /depois|outro\.js|\.env\.local/);
 
-  const Excel = require('exceljs');
-  const workbook = new Excel.Workbook();
-  await workbook.xlsx.readFile(path.join(destination, 'SimuladorBase2.xlsx'));
-  const worksheet = workbook.getWorksheet('Orçamento');
-  assert.equal(worksheet.getCell('K4').value, 1);
-  assert.match(worksheet.getCell('L4').value, /Projeto Ágil\/src\/Meu Serviço#1\.java#[0-9a-f]+$/);
-  assert.equal(worksheet.getCell('B4').value, '5.10.10');
-  assert.equal(worksheet.getCell('M4').value, 3.5);
-  assert.match(worksheet.getCell('N4').formula, /K4\*M4/);
-  assert.equal(worksheet.getCell('N4').result, 3.5);
-  assert.equal(worksheet.getCell('N54').result, 161);
-  assert.equal(worksheet.getCell('B8').value, '5.10.7');
-  assert.ok(workbook.getWorksheet('Banco de Dados'));
-  assert.deepEqual(fs.readFileSync(path.join(f.project, 'SimuladorBase.xlsx')), beforeTemplate);
+  assert.match(report, /Projeto Ágil · main · Atualizado/);
+  assert.deepEqual(fs.readdirSync(destination).sort(), ['of-2468.txt', 'relatorio-git.txt']);
   assert.deepEqual(readJson(f.userFile), user);
 
   assert.match(successful(f.launch('estimateOF.js')), /161 pts/);
+  assert.deepEqual(f.authCommands(), [
+    ['auth', 'status', '--hostname', 'github.com', '--active'],
+    ['auth', 'status', '--hostname', 'github.com', '--active'],
+  ]);
   const saved = readJson(f.userFile);
   assert.equal(saved.points, '161');
   assert.equal(saved.files.length, 7);
@@ -219,10 +259,12 @@ test('atualizar preserva a árvore suja e generate usa as referências locais em
   delete user.justificativa;
   writeJson(f.userFile, user);
   f.git(repository, ['remote', 'set-url', 'origin', path.join(f.home, 'origem indisponível.git')]);
-  const result = f.launch('generateOF.js', ['--sem-planilha']);
+  const result = f.launch('generateOF.js');
 
   assert.equal(result.status, 1);
   assert.match(result.stderr, /histórico disponível localmente/);
+  assert.match(result.stdout, /Projeto Ágil +— +Falha/);
+  assert.match(result.stdout, /Falhas 1/);
   assert.equal(readJson(f.userFile).justificativa, '');
   assert.equal(fs.readFileSync(path.join(f.output, 'MAIO-2026', 'of-2468', 'of-2468.txt'), 'utf8'),
     '5.10.5\nProjeto Ágil/script.js#\n');
@@ -236,7 +278,7 @@ test('gerações simultâneas preservam ambas as entregas e falhas deixam o últ
   f.commit(repository, startDate, 'Altera uma vez', { [java]: 'class Servico { int a; }' });
   f.commit(repository, midDate, 'Altera novamente', { [java]: 'class Servico { int a; int b; }' });
 
-  const args = [path.join(f.project, 'generateOF.js'), '--sem-atualizar', '--sem-planilha'];
+  const args = f.launchArgs('generateOF.js', ['--sem-atualizar']);
   await Promise.all([
     execute(process.execPath, args, { env: f.env, cwd: f.home }),
     execute(process.execPath, args, { env: f.env, cwd: f.home }),
@@ -249,10 +291,13 @@ test('gerações simultâneas preservam ambas as entregas e falhas deixam o últ
     ].join('\n'));
   }
 
-  writeJson(f.configFile, { ...readJson(f.configFile), baseSheet: 'Inexistente' });
+  const broken = path.join(f.repositories, 'Checkout incompleto');
+  fs.mkdirSync(broken);
+  fs.writeFileSync(path.join(broken, '.git'), 'gitdir: ausente\n');
   const failed = f.launch('generateOF.js', ['--sem-atualizar']);
   assert.equal(failed.status, 1);
-  assert.match(failed.stderr, /aba Inexistente/);
+  assert.match(failed.stderr, /análise do histórico Git ficou incompleta/);
+  assert.deepEqual(f.authCommands(), []);
   assert.deepEqual(fs.readdirSync(month).sort(), ['of-2468', 'of-2468-2']);
 });
 
@@ -260,10 +305,11 @@ test('período invertido é rejeitado antes de iniciar o Git', t => {
   const f = fixture(t);
   f.configure();
   writeJson(f.userFile, { ...readJson(f.userFile), choosenDate: '2026-06-01' });
-  const result = f.launch('generateOF.js', ['--sem-planilha']);
+  const result = f.launch('generateOF.js');
   assert.equal(result.status, 1);
   assert.match(result.stderr, /choosenDate deve ser anterior ou igual/);
-  assert.doesNotMatch(result.stdout, /Atualizando/);
+  assert.deepEqual(f.authCommands(), []);
+  assert.doesNotMatch(result.stdout, /Atualização dos repositórios/);
 });
 
 test('o calendário desconta cada feriado útil uma vez ao atravessar o ano', () => {
@@ -274,4 +320,81 @@ test('o calendário desconta cada feriado útil uma vez ao atravessar o ano', ()
   const remaining = remainingBusinessDays(user, settings, now);
   assert.equal(remaining.count, 6);
   assert.deepEqual(remaining.holidays.map(day => day.name), ['Natal', 'Ano Novo']);
+});
+
+test('estimate abre o login do GitHub e verifica a nova sessão antes de calcular', t => {
+  const f = fixture(t);
+  f.configure();
+  f.prepareRemote();
+  const result = f.launch('estimateOF.js', [], { OF_TEST_AUTH_MODE: 'login' });
+  assert.match(successful(result), /Conclua o login no navegador.*GitHub · sessão ativa.*Estimativa de OF/s);
+  assert.deepEqual(f.authCommands(), [
+    ['auth', 'status', '--hostname', 'github.com', '--active'],
+    ['auth', 'login', '--hostname', 'github.com', '--web'],
+    ['auth', 'status', '--hostname', 'github.com', '--active'],
+  ]);
+});
+
+test('generate interrompe antes de atualizar se o login for cancelado', t => {
+  const f = fixture(t);
+  f.configure();
+  f.prepareRemote();
+  const result = f.launch('generateOF.js', [], { OF_TEST_AUTH_MODE: 'cancelled' });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /O login do GitHub foi interrompido ou falhou/);
+  assert.deepEqual(f.authCommands(), [
+    ['auth', 'status', '--hostname', 'github.com', '--active'],
+    ['auth', 'login', '--hostname', 'github.com', '--web'],
+  ]);
+  assert.doesNotMatch(result.stdout, /Atualização dos repositórios/);
+  assert.equal(fs.existsSync(f.output), false);
+});
+
+test('estimate continua compatível com versões do gh anteriores a --active', t => {
+  const f = fixture(t);
+  f.configure();
+  f.prepareRemote();
+  const user = readJson(f.userFile);
+  delete user.autorGit;
+  writeJson(f.userFile, { ...user, chave: 'DEV.OF+42' });
+  assert.match(successful(f.launch('estimateOF.js', [], { OF_TEST_AUTH_MODE: 'legacy' })), /GitHub · sessão ativa/);
+  assert.deepEqual(f.authCommands(), [
+    ['auth', 'status', '--hostname', 'github.com', '--active'],
+    ['auth', 'status', '--hostname', 'github.com'],
+  ]);
+});
+
+test('estimate offline usa as referências locais quando o GitHub está inacessível', t => {
+  const f = fixture(t);
+  f.configure();
+  f.prepareRemote();
+  const env = { OF_TEST_AUTH_MODE: 'network' };
+  const failed = f.launch('estimateOF.js', [], env);
+  assert.equal(failed.status, 1);
+  assert.match(failed.stderr, /Não foi possível verificar a sessão/);
+  assert.match(successful(f.launch('estimateOF.js', ['--offline'], env)), /Estimativa de OF/);
+  assert.deepEqual(f.authCommands(), [
+    ['auth', 'status', '--hostname', 'github.com', '--active'],
+  ]);
+});
+
+test('atualizador resume repositórios em dia e preserva branches divergentes', t => {
+  const f = fixture(t);
+  f.configure({ concurrency: 2 });
+  const { source, repository } = f.prepareRemote();
+  f.commit(repository, midDate, 'Commit local', { 'local.js': 'true;' });
+  const localCommit = f.git(repository, ['rev-parse', 'HEAD']);
+  f.commit(source, midDate, 'Commit remoto', { 'remoto.js': 'true;' });
+  f.git(source, ['push']);
+  const upstream = f.git(source, ['remote', 'get-url', 'origin']);
+  f.git(f.home, ['clone', upstream, path.join(f.repositories, 'Projeto em dia')]);
+
+  const output = successful(f.launch('updateRepositories.js'));
+  assert.match(output, /2 repositórios · 2 em paralelo/);
+  assert.match(output, /Projeto Ágil +main +Branches divergentes/);
+  assert.match(output, /1 commit à frente · 1 commit atrás/);
+  assert.match(output, /Projeto em dia +main +Em dia/);
+  assert.match(output, /Atualizados 0 · Em dia 1 · Observações 1 · Falhas 0/);
+  assert.equal(f.git(repository, ['rev-parse', 'HEAD']), localCommit);
+  assert.equal(f.git(repository, ['rev-parse', 'origin/main']), f.git(source, ['rev-parse', 'HEAD']));
 });

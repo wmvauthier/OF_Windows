@@ -1,293 +1,117 @@
 {
-    "points": [
-        {
-            "name": "CRIAÇÃO_DE_JAVA\n",
-            "value": 5.5,
-            "code": "5.10.9",
-            "complexity": "Padrão",
-            "options": [
-                "IMPLEMENTAÇÃO DE SOFTWARE",
-                "Plataforma Distribuída",
-                "Criação de objetos de Integração e Negócio Java",
-                "Padrão",
-                "N/A"
-            ]
-        },
-        {
-            "name": "ALTERAÇÃO_DE_JAVA\n",
-            "value": 3.5,
-            "code": "5.10.10",
-            "complexity": "Padrão",
-            "options": [
-                "IMPLEMENTAÇÃO DE SOFTWARE",
-                "Plataforma Distribuída",
-                "Alteração de Objetos de Integração e Negócio Java ",
-                "Padrão",
-                "N/A"
-            ]
-        },
-        {
-            "name": "ALTERAÇÃO_DE_JAVA_COMPONENTE\n",
-            "value": 9,
-            "code": "5.10.20",
-            "complexity": "Padrão",
-            "options": [
-                "IMPLEMENTAÇÃO DE SOFTWARE",
-                "Plataforma Distribuída",
-                "Alteração de Objeto Java Componente VXML",
-                "Padrão",
-                "N/A"
-            ]
-        },
-        {
-            "name": "CRIAÇÃO_DE_TESTES\n",
-            "value": 8,
-            "code": "5.10.18",
-            "complexity": "Padrão",
-            "options": [
-                "IMPLEMENTAÇÃO DE SOFTWARE",
-                "Plataforma Distribuída",
-                "Criação de objeto de teste automatizado",
-                "Padrão",
-                "N/A"
-            ]
-        },
-        {
-            "name": "CRIAÇÃO_DE_HTML\n",
-            "value": 10,
-            "code": "5.10.1",
-            "complexity": "Padrão",
-            "options": [
-                "IMPLEMENTAÇÃO DE SOFTWARE",
-                "Plataforma Distribuída",
-                "Criação de tela HTML ou XHTML ou JSP ou XML ou VTL ou XSL ou Swing ou AWT ou XUI ou PHP",
-                "Padrão",
-                "N/A"
-            ]
-        },
-        {
-            "name": "ALTERAÇÃO_DE_HTML\n",
-            "value": 5,
-            "code": "5.10.2",
-            "complexity": "Padrão",
-            "options": [
-                "IMPLEMENTAÇÃO DE SOFTWARE",
-                "Plataforma Distribuída",
-                "Alteração de tela HTML ou XHTML ou JSP ou XML ou VTL ou XSL ou Swing ou AWT ou XUI ou PHP",
-                "Padrão",
-                "N/A"
-            ]
-        },
-        {
-            "name": "CRIAÇÃO_DE_JS\n",
-            "value": 10,
-            "code": "5.10.5",
-            "complexity": "Padrão",
-            "options": [
-                "IMPLEMENTAÇÃO DE SOFTWARE",
-                "Plataforma Distribuída",
-                "Criação JavaScript",
-                "Padrão",
-                "N/A"
-            ]
-        },
-        {
-            "name": "ALTERAÇÃO_DE_JS\n",
-            "value": 5,
-            "code": "5.10.6",
-            "complexity": "Padrão",
-            "options": [
-                "IMPLEMENTAÇÃO DE SOFTWARE",
-                "Plataforma Distribuída",
-                "Alteração JavaScript",
-                "Padrão",
-                "N/A"
-            ]
-        },
-        {
-            "name": "CRIAÇÃO_DE_XML\n",
-            "value": 2.5,
-            "code": "5.10.7",
-            "complexity": "Padrão",
-            "options": [
-                "IMPLEMENTAÇÃO DE SOFTWARE",
-                "Plataforma Distribuída",
-                "Criação de arquivo chave/valor ou tipo xml ",
-                "Padrão",
-                "N/A"
-            ]
-        },
-        {
-            "name": "ALTERAÇÃO_DE_XML\n",
-            "value": 1.5,
-            "code": "5.10.8",
-            "complexity": "Padrão",
-            "options": [
-                "IMPLEMENTAÇÃO DE SOFTWARE",
-                "Plataforma Distribuída",
-                "Alteração de arquivo chave/valor ou tipo xml ",
-                "Padrão",
-                "N/A"
-            ]
-        },
-        {
-            "name": "OUTROS\n"
-        },
-        {
-            "name": "PARTICIPAÇÃO_DE_RITOS",
-            "value": 19,
-            "code": "5.17.6",
-            "complexity": "Padrão",
-            "options": [
-                "IMPLEMENTAÇÃO DE SOFTWARE",
-                "Tarefas correlacionadas à Implementação",
-                "Participar em “ritos” de sala ágil",
-                "Padrão",
-                "N/A"
-            ]
-        },
-        {
-            "name": "REFINAMENTO_DE_REQUISITOS",
-            "value": 17,
-            "code": "5.17.7",
-            "complexity": "Padrão",
-            "options": [
-                "IMPLEMENTAÇÃO DE SOFTWARE",
-                "Tarefas correlacionadas à Implementação",
-                "Realizar refinamento de requisitos (sprint em andamento)",
-                "Padrão",
-                "N/A"
-            ]
-        },
-        {
-            "name": "REFINAMENTO_DE_REQUISITOS",
-            "value": 9,
-            "code": "5.17.8",
-            "complexity": "Padrão",
-            "options": [
-                "IMPLEMENTAÇÃO DE SOFTWARE",
-                "Tarefas correlacionadas à Implementação",
-                "Realizar refinamento de história (s) (próxima sprint)",
-                "Padrão",
-                "N/A"
-            ]
-        },
-        {
-            "name": "CRIAÇÃO_DE_CSS\n",
-            "value": 8,
-            "code": "5.10.3",
-            "complexity": "Padrão",
-            "options": [
-                "IMPLEMENTAÇÃO DE SOFTWARE",
-                "Plataforma Distribuída",
-                "Criação CSS ou SCSS ",
-                "Médio",
-                "N/A"
-            ]
-        },
-        {
-            "name": "ALTERAÇÃO_DE_CSS\n",
-            "value": 4,
-            "code": "5.10.4",
-            "complexity": "Padrão",
-            "options": [
-                "IMPLEMENTAÇÃO DE SOFTWARE",
-                "Plataforma Distribuída",
-                "Alteração CSS ou SCSS ",
-                "Médio",
-                "N/A"
-            ]
-        },
-        {
-            "name": "CRIAÇÃO_DE_OPERAÇÃO\n",
-            "value": 40,
-            "code": "5.23.15",
-            "complexity": "Padrão",
-            "options": [
-                "IMPLEMENTAÇÃO DE SOFTWARE",
-                "Softwares para Integração de Ambiente Tradicional e Cloud",
-                "Construção de Componente de Integração",
-                "Padrão",
-                "N/A"
-            ]
-        },
-        {
-            "name": "CRIAÇÃO_DE_REPOSITÓRIO\n",
-            "value": 30,
-            "code": "5.19.4",
-            "complexity": "Padrão",
-            "options": [
-                "IMPLEMENTAÇÃO DE SOFTWARE",
-                "Serviços de integração externa",
-                "Criar projeto BW, criar repositório GIT, configurar conexões externas; configurar transportes e configurar segurança. ",
-                "Padrão",
-                "N/A"
-            ]
-        },
-        {
-            "name": "CRIAÇÃO_DE_SCRIPTS_SHELL\n",
-            "value": 4,
-            "code": "5.15.1",
-            "complexity": "Padrão",
-            "options": [
-                "IMPLEMENTAÇÃO DE SOFTWARE",
-                "Software de Infraestrutura",
-                "Criação de scripts Shell em \n                 JavaScript, Shell, PowerShell, \n                PowerCli ou linguagem de construção de scripts equivalente, utilizado para automação de construção de infraestrutura de TI ",
-                "Baixa",
-                "N/A"
-            ]
-        },
-        {
-            "name": "ALTERAÇÃO_DE_SCRIPTS_SHELL\n",
-            "value": 2,
-            "code": "5.15.2",
-            "complexity": "Padrão",
-            "options": [
-                "IMPLEMENTAÇÃO DE SOFTWARE",
-                "Software de Infraestrutura",
-                "Alteração de scripts Shell em \nJavaScript, Shell, PowerShell, \nPowerCli ou linguagem de construção de scripts equivalente, utilizado para automação de construção de infraestrutura de TI ",
-                "Baixa",
-                "N/A"
-            ]
-        },
-        {
-            "name": "CRIAÇÃO_DE_SCRIPTS_SQL\n",
-            "value": 16,
-            "code": "4.7.5",
-            "complexity": "Padrão",
-            "options": [
-                "ANÁLISE E PROJETO DE SOFTWARE",
-                "Modelagem estatística",
-                "Construir base para treinamento",
-                "Padrão",
-                "N/A"
-            ]
-        },
-        {
-            "name": "CRIAÇÃO_DE_PYTHON\n",
-            "value": 9,
-            "code": "5.15.3",
-            "complexity": "Padrão",
-            "options": [
-                "IMPLEMENTAÇÃO DE SOFTWARE",
-                "Software de Infraestrutura",
-                "Criação de módulo em Python",
-                "Padrão",
-                "N/A"
-            ]
-        },
-        {
-            "name": "ALTERAÇÃO_DE_PYTHON\n",
-            "value": 4,
-            "code": "5.15.4",
-            "complexity": "Padrão",
-            "options": [
-                "IMPLEMENTAÇÃO DE SOFTWARE",
-                "Software de Infraestrutura",
-                "Alteração de módulo em Python",
-                "Padrão",
-                "N/A"
-            ]
-        }
-    ]
+  "points": [
+    {
+      "name": "CRIAÇÃO_DE_JAVA",
+      "value": 5.5,
+      "code": "5.10.9"
+    },
+    {
+      "name": "ALTERAÇÃO_DE_JAVA",
+      "value": 3.5,
+      "code": "5.10.10"
+    },
+    {
+      "name": "ALTERAÇÃO_DE_JAVA_COMPONENTE",
+      "value": 9,
+      "code": "5.10.20"
+    },
+    {
+      "name": "CRIAÇÃO_DE_TESTES",
+      "value": 8,
+      "code": "5.10.18"
+    },
+    {
+      "name": "CRIAÇÃO_DE_HTML",
+      "value": 10,
+      "code": "5.10.1"
+    },
+    {
+      "name": "ALTERAÇÃO_DE_HTML",
+      "value": 5,
+      "code": "5.10.2"
+    },
+    {
+      "name": "CRIAÇÃO_DE_JS",
+      "value": 10,
+      "code": "5.10.5"
+    },
+    {
+      "name": "ALTERAÇÃO_DE_JS",
+      "value": 5,
+      "code": "5.10.6"
+    },
+    {
+      "name": "CRIAÇÃO_DE_XML",
+      "value": 2.5,
+      "code": "5.10.7"
+    },
+    {
+      "name": "ALTERAÇÃO_DE_XML",
+      "value": 1.5,
+      "code": "5.10.8"
+    },
+    {
+      "name": "OUTROS"
+    },
+    {
+      "name": "PARTICIPAÇÃO_DE_RITOS",
+      "value": 19,
+      "code": "5.17.6"
+    },
+    {
+      "name": "REFINAMENTO_DE_REQUISITOS",
+      "value": 17,
+      "code": "5.17.7"
+    },
+    {
+      "name": "REFINAMENTO_DE_REQUISITOS",
+      "value": 9,
+      "code": "5.17.8"
+    },
+    {
+      "name": "CRIAÇÃO_DE_CSS",
+      "value": 8,
+      "code": "5.10.3"
+    },
+    {
+      "name": "ALTERAÇÃO_DE_CSS",
+      "value": 4,
+      "code": "5.10.4"
+    },
+    {
+      "name": "CRIAÇÃO_DE_OPERAÇÃO",
+      "value": 40,
+      "code": "5.23.15"
+    },
+    {
+      "name": "CRIAÇÃO_DE_REPOSITÓRIO",
+      "value": 30,
+      "code": "5.19.4"
+    },
+    {
+      "name": "CRIAÇÃO_DE_SCRIPTS_SHELL",
+      "value": 4,
+      "code": "5.15.1"
+    },
+    {
+      "name": "ALTERAÇÃO_DE_SCRIPTS_SHELL",
+      "value": 2,
+      "code": "5.15.2"
+    },
+    {
+      "name": "CRIAÇÃO_DE_SCRIPTS_SQL",
+      "value": 16,
+      "code": "4.7.5"
+    },
+    {
+      "name": "CRIAÇÃO_DE_PYTHON",
+      "value": 9,
+      "code": "5.15.3"
+    },
+    {
+      "name": "ALTERAÇÃO_DE_PYTHON",
+      "value": 4,
+      "code": "5.15.4"
+    }
+  ]
 }
