@@ -46,7 +46,7 @@ async function updateRepository(repository) {
     if (ahead) return { ...outcome, status: 'ahead' };
     if (!behind) return { ...outcome, status: 'current' };
 
-    await runGit(repository, ['merge', '--ff-only', '--no-autostash', '@{upstream}']);
+    await runGit(repository, ['merge', '--ff-only', '@{upstream}']);
     return { ...outcome, status: 'updated' };
   } catch (error) {
     return { ...outcome, status: 'failed', error: error.message };
